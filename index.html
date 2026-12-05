@@ -1099,7 +1099,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 <input id="editC" placeholder="Option C"/><input id="editD" placeholder="Option D"/>
 </div>
 <label>Correct Answer</label>
-<select id="editAns"><option value="">Correct Answer নির্বাচন করুন</option><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option></select>
+<select id="editAns"><option value="">— সঠিক উত্তর নেই (ফাঁকা) —</option><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option></select>
 <div class="modalActions">
 <button onclick="saveEdit()">✓ সংশোধন Save</button>
 <button class="danger" onclick="deleteEditedMCQ()">🗑️ MCQ একেবারে Delete</button>
@@ -1358,6 +1358,8 @@ function texNormalize(src){
 
 function renderMathHTML(value){
   let src=texNormalize(String(value??''));
+  // V27: \{ \} \% \& \$ \# — ব্যাকস্ল্যাশ ছাড়া সাধারণ চিহ্ন হিসেবে দেখানো (সেট লেখায় { } ঠিক থাকে)
+  src=src.replace(/\\\{/g,'\uE0F0').replace(/\\\}/g,'\uE0F1').replace(/\\([%&$#])/g,'$1');
   // Normalize the actual OCR/PDF separator: SOH + "BR" + SOH (\x01BR\x01).
   // Also support escaped spellings that older imports may have stored literally.
   src=src.replace(/\\u000[0-9a-f]\s*br\s*\\u000[0-9a-f]/giu,'\n');
@@ -1383,7 +1385,7 @@ function renderMathHTML(value){
 
   // Render each line independently. This prevents the math renderer from
   // escaping or collapsing the control-character marker before BR conversion.
-  return src.split(/\n+/).map(line=>renderMathHTMLCore(line)).join('<br>').replace(/∥/g,'<span class="math-par">∥</span>').replace(/[\uE100-\uE1FF]/g,c=>'<span class="math-dot">'+(DOT_CHARS[c.charCodeAt(0)-0xE100]||'')+'</span>');
+  return src.split(/\n+/).map(line=>renderMathHTMLCore(line)).join('<br>').replace(/∥/g,'<span class="math-par">∥</span>').replace(/[\uE100-\uE1FF]/g,c=>'<span class="math-dot">'+(DOT_CHARS[c.charCodeAt(0)-0xE100]||'')+'</span>').replace(/\uE0F0/g,'{').replace(/\uE0F1/g,'}');
 }
 // V164: পৌনঃপুনিক চিহ্ন — \dot{3}, \dot3, \dot{36} (প্রথম ও শেষ অঙ্কের উপর বিন্দু), \dot{x}
 const DOT_CHARS='0123456789০১২৩৪৫৬৭৮৯abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -4159,7 +4161,7 @@ function renderBulkPasteReview(){
        <label style="display:block;font-weight:700;margin-bottom:4px">Question</label>
        <textarea rows="3" oninput="bulkDetectedDrafts[${d.i}].q=this.value;document.getElementById('bulkQPrev-${d.i}').innerHTML=renderMathHTML(this.value)">${esc(d.q||"")}</textarea>
        <div class="math-preview q-preview"><div class="preview-label">Preview</div><div id="bulkQPrev-${d.i}">${renderMathHTML(d.q||"")}</div></div>
-       ${d.type==="mcq"?`<div style="margin-top:8px">${[0,1,2,3].map(k=>{const o=(d.opts||[])[k]||"";return `<div style="margin:8px 0"><label style="display:block;font-weight:700;margin-bottom:3px">Option ${String.fromCharCode(65+k)}</label><input type="text" value="${esc(o)}" style="width:100%" oninput="bulkDetectedDrafts[${d.i}].opts[${k}]=this.value;document.getElementById('bulkOptPrev-${d.i}-${k}').innerHTML=renderMathHTML(this.value)"><div class="math-preview" style="margin-top:3px"><span id="bulkOptPrev-${d.i}-${k}">${renderMathHTML(o)}</span></div></div>`;}).join("")}<label style="display:block;font-weight:700;margin:8px 0 3px">সঠিক উত্তর</label><select style="width:100%" onchange="bulkDetectedDrafts[${d.i}].ans=this.value">${["A","B","C","D"].map(x=>`<option value="${x}" ${String(d.ans||"").trim().toUpperCase()===x?"selected":""}>${x}</option>`).join("")}</select></div>`:""}
+       ${d.type==="mcq"?`<div style="margin-top:8px">${[0,1,2,3].map(k=>{const o=(d.opts||[])[k]||"";return `<div style="margin:8px 0"><label style="display:block;font-weight:700;margin-bottom:3px">Option ${String.fromCharCode(65+k)}</label><input type="text" value="${esc(o)}" style="width:100%" oninput="bulkDetectedDrafts[${d.i}].opts[${k}]=this.value;document.getElementById('bulkOptPrev-${d.i}-${k}').innerHTML=renderMathHTML(this.value)"><div class="math-preview" style="margin-top:3px"><span id="bulkOptPrev-${d.i}-${k}">${renderMathHTML(o)}</span></div></div>`;}).join("")}<label style="display:block;font-weight:700;margin:8px 0 3px">সঠিক উত্তর</label><select style="width:100%" onchange="bulkDetectedDrafts[${d.i}].ans=this.value"><option value="" ${String(d.ans||"").trim()?"":"selected"}>— সঠিক উত্তর নেই (ফাঁকা) —</option>${["A","B","C","D"].map(x=>`<option value="${x}" ${String(d.ans||"").trim().toUpperCase()===x?"selected":""}>${x}</option>`).join("")}</select></div>`:""}
         ${(d.type==="sq"||d.type==="understanding")?`<div style="margin-top:8px"><label style="display:block;font-weight:700;margin-bottom:4px">উত্তর (প্রশ্ন থেকে আলাদা)</label><textarea rows="3" placeholder="উত্তর থাকলে এখানে আসবে" oninput="bulkDetectedDrafts[${d.i}].ansText=this.value;document.getElementById('bulkAnsPrev-${d.i}').innerHTML=renderAnswerHTMLV14(this.value)">${esc(d.ansText||"")}</textarea><div class="math-preview" style="margin-top:3px"><div class="preview-label">উত্তর Preview</div><div id="bulkAnsPrev-${d.i}">${renderAnswerHTMLV14(d.ansText||"")}</div></div></div>`:""}
       </div>`;
   return `<div id="bulkPasteCard-${d.i}" class="selectedQ ocrItem ${isChecked?'':'ocrOff'} ${(isChecked&&__bulkDraftIncomplete(d))?'ocrBad':''}" style="margin-bottom:12px">
@@ -4774,6 +4776,27 @@ function __optsLookLikeMcq(opts){
   if(__optsLookLikeQuestions(opts)) return false;
   return arr.length>0&&arr.every(o=>{o=__stripMarksV24(o);return o.length<=80&&!/[?？]\s*$/.test(o)&&!/(?:কর|করো|নির্ণয়\s*কর|ব্যাখ্যা\s*কর|প্রমাণ\s*কর|লিখ|দেখাও|বর্ণনা\s*কর)\s*[।.]?\s*$/u.test(o);});
 }
+/* V29: "উত্তরমালা (MCQ): ১.(গ) ২.(ক) ..." — লেখার শেষের উত্তরমালা থেকে MCQ-র সঠিক উত্তর নিজে বসানো (শুধু যেসব প্রশ্নে উত্তর ফাঁকা) */
+function applyAnswerKeyV29(raw,drafts){
+  try{
+    const txt=String(raw||""), BN="০১২৩৪৫৬৭৮৯";
+    const toNum=v=>parseInt(String(v).replace(/[০-৯]/g,d=>BN.indexOf(d)),10);
+    const L={"ক":"A","খ":"B","গ":"C","ঘ":"D","A":"A","B":"B","C":"C","D":"D","a":"A","b":"B","c":"C","d":"D"};
+    const head=/(?:উত্তর\s*(?:মালা|পত্র|সংকেত|সূত্র)|সঠিক\s*উত্তর(?:মালা)?|Answer\s*Key)\s*(?:\([^)\n]*\))?\s*[:：\-–]?/giu;
+    const map=new Map(); let m;
+    while((m=head.exec(txt))){
+      const seg=txt.slice(m.index+m[0].length,m.index+m[0].length+3000);
+      const re=/([০-৯0-9]{1,3})\s*[.\-–:)]?\s*[(\[]?\s*([কখগঘABCDabcd])\s*[)\]]?/gu;
+      let p,pos=0;
+      while((p=re.exec(seg))){
+        if(!/^[\s,;।|]*$/.test(seg.slice(pos,p.index))) break;
+        map.set(toNum(p[1]),L[p[2]]); pos=p.index+p[0].length;
+      }
+    }
+    if(!map.size) return;
+    drafts.forEach(d=>{ if(d&&d.type==="mcq"&&!String(d.ans||"").trim()&&d.num){ const a=map.get(toNum(d.num)); if(a) d.ans=a; } });
+  }catch(e){ console.warn("answer key",e); }
+}
 function saveBulkQuestionText(){
  const selectedType=activeQuestionType||"mcq";
  const raw=stripAiNotesText(fixLostNewlines(document.getElementById("bulkQuestionText")?.value||"")).replace(/[ \t]*\bPDF\s*\+\s*[0-9০-৯]+\b/giu,"");
@@ -5053,6 +5076,7 @@ function saveBulkQuestionText(){
   }
  }
  attachDetachedStimuliToDrafts(raw,drafts);
+ applyAnswerKeyV29(raw,drafts);
  bulkDetectedDrafts=drafts;
  bulkPasteActiveFilter=(selectedType==="all"||new Set(drafts.map(d=>d.type)).size>1||!drafts.some(d=>d.type===selectedType))?"all":selectedType;
  if(skippedBlocksV7&&drafts.length)setTimeout(()=>alert("⚠️ "+skippedBlocksV7+" টি অংশ (MCQ/CQ) ফরম্যাট ঠিক না থাকায় পড়া যায়নি। MCQ-তে চারটি option ও উত্তর, CQ-তে উদ্দীপক ও (ক)-(ঘ) থাকতে হবে।"),400);
@@ -5579,7 +5603,7 @@ function saveEdit(){
   const q=document.getElementById("editQ").value.trim();
   const opts=["editA","editB","editC","editD"].map(id=>document.getElementById(id).value.trim());
   const ans=document.getElementById("editAns").value;
-  if(!q||opts.some(v=>!v)||!ans){alert("Question, 4 options এবং correct answer পূরণ করুন।");return;}
+  if(!q||opts.some(v=>!v)){alert("Question ও ৪টি option পূরণ করুন। (সঠিক উত্তর ফাঁকা রাখা যাবে।)");return;}
   if(editReturnToSelection){
     selectionEditBuffer.set(id,{stimulus,q,opts,ans,image:editQuestionImage||"",edited:true});
     editReturnToSelection=false; closeEdit(); renderSelection();
@@ -8849,6 +8873,8 @@ function parseNumberedCopiedMcqs(text){
     if(lp>before.lastIndexOf(")") && /(?:পৃষ্ঠা|পৃ\.|page|বো\b|বোর্ড|board)/iu.test(before.slice(lp))) return m;
     // V170: অনুপাত "a : b = 3 : 4" / "5: 6" — লাইনের মাঝে "সংখ্যা :" নতুন প্রশ্ন-নম্বর নয় ("প্রশ্ন ৩:" ছাড়া)
     { const _af=str.slice(off+m.length); if(/^(?:\d{1,4}|[০-৯]{1,4})\s*:/u.test(_af)) return m; }
+    // V28: সমীকরণের ভেতরে "= 2 - \frac{…}" / "x + 3 - 2" — অপারেটরের পরের "সংখ্যা -" নতুন প্রশ্ন-নম্বর নয়
+    if(/[=+\-−×÷*\/^_,(\[{<>≤≥≠∈∪∩∘]/u.test(p1)) return m;
     // V162: "{(1, 2), (1, 3)}" / "x ∈ (-2, 2)" / "[1, 2]" — খোলা ( বা [ এখনো বন্ধ না হলে "2)" "2]" নতুন প্রশ্ন-নম্বর নয়
     const after=str.slice(off+m.length), cm=after.match(/^(?:প্রশ্ন\s*)?(?:\d{1,4}|[০-৯]{1,4})\s*([)\]])/u);
     if(cm){
@@ -9523,6 +9549,27 @@ async function findDriveBackup(){
   if(!r.ok)throw new Error("Drive list failed: "+r.status);
   const d=await r.json();return d.files?.[0]||null;
 }
+/* V31: Drive-এ প্রতিদিনের একটি তারিখওয়ালা Backup কপি (SSC_MCQ_BACKUP_তারিখ.json); শুধু সর্বশেষ ৫টি রাখা হয়। ব্যর্থ হলে মূল Backup নষ্ট হয় না। */
+async function keepDriveVersionsV31(blob){
+  try{
+    const day=new Date().toISOString().slice(0,10);
+    if(localStorage.getItem("ssc_drive_ver_day")===day) return;
+    const stamp=new Date().toISOString().replace(/[:T]/g,"-").slice(0,16);
+    const metadata={name:"SSC_MCQ_BACKUP_"+stamp+".json",mimeType:"application/json"};
+    const boundary="ssc_ver_"+Date.now();
+    const body=new Blob([`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n`,JSON.stringify(metadata),`\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n`,blob,`\r\n--${boundary}--`]);
+    const r=await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name",{method:"POST",headers:{Authorization:"Bearer "+driveAccessToken,"Content-Type":"multipart/related; boundary="+boundary},body});
+    if(!r.ok) return;
+    localStorage.setItem("ssc_drive_ver_day",day);
+    const q=encodeURIComponent("trashed=false and name contains 'SSC_MCQ_BACKUP_'");
+    const lr=await fetch("https://www.googleapis.com/drive/v3/files?q="+q+"&orderBy="+encodeURIComponent("createdTime desc")+"&pageSize=100&fields=files(id,name,createdTime)",{headers:{Authorization:"Bearer "+driveAccessToken}});
+    if(!lr.ok) return;
+    const list=((await lr.json()).files||[]).filter(f=>/^SSC_MCQ_BACKUP_\d{4}-/.test(f.name||""));
+    for(const f of list.slice(5)){
+      try{ await fetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(f.id),{method:"DELETE",headers:{Authorization:"Bearer "+driveAccessToken}}); }catch(e){}
+    }
+  }catch(e){ console.warn("drive versions",e); }
+}
 async function uploadDriveBackup(){
   if(!driveAccessToken)throw new Error("আগে Google Drive Connect করুন।");
   await flushMcqsNow();
@@ -9546,6 +9593,7 @@ async function uploadDriveBackup(){
     const d=await r.json();driveFileId=d.id||"";
   }
   if(driveFileId)localStorage.setItem("ssc_drive_file_id",driveFileId);
+  await keepDriveVersionsV31(blob);
   localStorage.setItem("ssc_last_backup_at",new Date().toISOString());bumpBackupTotal();
   localStorage.setItem("ssc_last_backup_count",String(mcqs.length));
   changesSinceBackup=0;localStorage.setItem("ssc_changes_since_backup","0");updateBackupStatus();
@@ -14075,5 +14123,6 @@ html[data-theme="dark"] .mcq-photo,html[data-theme="dark"] .questionPhotoSide{ba
   if(document.readyState === "complete") restore(); else window.addEventListener("load", restore);
 })();
 </script>
+<div id="sscVer" style="position:fixed;left:50%;transform:translateX(-50%);bottom:2px;z-index:9997;font:10px sans-serif;color:#64748b;opacity:.7;pointer-events:none">v31</div><style>@media print{#sscVer{display:none!important}}</style>
 </body>
 </html>
