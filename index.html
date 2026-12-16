@@ -1156,7 +1156,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 </div>
 <label>Total Marks</label><input id="printMarks" min="1" type="number"/>
 <label>Time</label><input id="printTime" placeholder="যেমন: 25 Minutes"/>
-<label>ছাপায় ছবির আকার</label><select id="printImageSize"><option value="s">ছোট — প্রশ্নের পাশে</option><option value="m">মাঝারি — প্রশ্নের নিচে (লেখা বড় দেখায়)</option><option value="l">বড় — প্রশ্নের নিচে, পুরো প্রস্থ (ডায়াগ্রামের লেখা সবচেয়ে স্পষ্ট)</option></select><label>প্রতি পৃষ্ঠায় প্রশ্নের সংখ্যা</label><input id="printQuestionsPerPage" type="number" min="1" max="100" value="20"/><label style="display:flex;align-items:center;gap:9px;margin:8px 0;padding:10px;border:1px solid #cbd5e1;border-radius:9px;background:#f8fafc"><input id="printAutoFitPages" type="checkbox" checked style="width:20px;height:20px;margin:0;flex:none"/> পৃষ্ঠার জায়গা অনুযায়ী Auto Fit (উত্তরপত্রের জায়গা বাদ দিয়ে)</label>
+<label>ছাপায় ছবির আকার</label><select id="printImageSize"><option value="s">ছোট — প্রশ্নের পাশে</option><option value="m">মাঝারি — প্রশ্নের নিচে (লেখা বড় দেখায়)</option><option value="l">বড় — প্রশ্নের নিচে, পুরো প্রস্থ (ডায়াগ্রামের লেখা সবচেয়ে স্পষ্ট)</option></select><label>প্রতি পৃষ্ঠায় প্রশ্নের সংখ্যা</label><input id="printQuestionsPerPage" type="number" min="1" max="100" value="20"/><label style="display:flex;align-items:center;gap:9px;margin:8px 0;padding:10px;border:1px solid #cbd5e1;border-radius:9px;background:#f8fafc"><input id="printAutoFitPages" type="checkbox" checked style="width:20px;height:20px;margin:0;flex:none"/> পৃষ্ঠার জায়গা অনুযায়ী Auto Fit (উত্তরপত্রের জায়গা বাদ দিয়ে)</label><label style="display:flex;align-items:center;gap:9px;margin:8px 0;padding:10px;border:1px solid #cbd5e1;border-radius:9px;background:#f8fafc"><input id="printAutoSize" type="checkbox" checked style="width:20px;height:20px;margin:0;flex:none"/> 📏 Auto Size — প্রশ্ন কম হলে লেখা একটু বড় ও ফাঁকা বেশি (বেশি হলে আগের মতোই)</label>
 <label style="display:flex;align-items:center;gap:9px;margin:10px 0;padding:10px;border:1px solid #cbd5e1;border-radius:9px;background:#f8fafc"><input id="printAnswerBoxes" type="checkbox" checked style="width:20px;height:20px;margin:0;flex:none"/> প্রতি পৃষ্ঠার শেষে উত্তরপত্র যুক্ত করুন</label>
 <label style="display:flex;align-items:center;gap:9px;margin:10px 0;padding:10px;border:1px solid #cbd5e1;border-radius:9px;background:#f8fafc"><input id="printQuality" type="checkbox" checked style="width:20px;height:20px;margin:0;flex:none"/> 🖨️ Print quality — ছবির জমিন সাদা, রেখা গাঢ়, সব ছবি একই মানের (ছাপায় পরিষ্কার)</label>
 <label>Paper size <span class="small">(Print dialog-এর Paper size একই রাখুন)</span></label><select id="printPaperSize"><option value="letter" selected>Letter</option><option value="a4">A4</option></select>
@@ -3975,13 +3975,88 @@ function getBulkDraftEffectiveMeta(d){
  return {topics,years,boards,exams,schools};
 }
 
+/* V44: "যান" — smooth scroll লম্বা তালিকায় (KaTeX/textarea-র মাপ বদলালে) ভুল জায়গায় (শুরু/শেষে) চলে যেত। এখন scroll-container খুঁজে সরাসরি ঠিক অবস্থানে নেয় এবং layout বদলালে আবার ঠিক করে */
+function __bulkFindScroller(el){
+ let p=el.parentElement;
+ while(p&&p!==document.body&&p!==document.documentElement){
+  const cs=getComputedStyle(p);
+  if(/(auto|scroll)/.test(cs.overflowY)&&p.scrollHeight>p.clientHeight+2) return p;
+  p=p.parentElement;
+ }
+ return null;
+}
+function __bulkScrollToCard(card,color){
+ if(!card) return;
+ const go=()=>{
+  const sc=__bulkFindScroller(card), cr=card.getBoundingClientRect();
+  if(sc){ const sr=sc.getBoundingClientRect(); sc.scrollTop=Math.max(0,sc.scrollTop+(cr.top-sr.top)-70); }
+  else window.scrollTo(0,Math.max(0,window.pageYOffset+cr.top-70));
+ };
+ go(); requestAnimationFrame(go); setTimeout(go,150); setTimeout(go,500);
+ card.style.transition='box-shadow .3s'; card.style.boxShadow='0 0 0 3px '+(color||'#f59e0b');
+ setTimeout(()=>{ try{card.style.boxShadow='';}catch(e){} },1800);
+}
 function focusBulkPasteItem(idx){
  const card=document.getElementById('bulkPasteCard-'+idx);
- if(card){
-  card.scrollIntoView({behavior:'smooth',block:'center'});
-  card.style.boxShadow='0 0 0 3px #245a9b55';
-  setTimeout(()=>{if(card)card.style.boxShadow='';},1400);
- }
+ if(card) __bulkScrollToCard(card,'#245a9b');
+}
+/* V44: Recheck-এ ভুল Topic/School/Year/Board ঠিক করা — পুরো তালিকায় নাম বদলানো (✏️) আর প্রতিটি প্রশ্নের কার্ডে নিজে লেখা */
+function __bulkMetaBadgesHTML(d){
+ const meta=getBulkDraftEffectiveMeta(d);
+ return [...new Set([...meta.topics,...meta.exams,...meta.schools])].map(esc).join(', ');
+}
+function bulkRefreshMetaUI(){
+ try{
+  const wrap=document.getElementById('bulkMetaPanelsWrap');
+  if(wrap){ const vis=(bulkDetectedDrafts||[]).map((d,i)=>({...d,i})).filter(d=>bulkPasteActiveFilter==='all'||d.type===bulkPasteActiveFilter); wrap.innerHTML=bulkPasteMetaPanelsHTML(vis); }
+  (bulkDetectedDrafts||[]).forEach((d,i)=>{ const el=document.getElementById('bulkMeta-'+i); if(el){ const h=__bulkMetaBadgesHTML(d); el.innerHTML=h; el.style.display=h?'':'none'; } });
+ }catch(e){ console.warn('bulkRefreshMetaUI',e); }
+}
+function bulkSetCardMeta(i,kind,val){
+ const d=(bulkDetectedDrafts||[])[i]; if(!d) return;
+ let arr=String(val||'').split(/[,،;|\n]+/).map(x=>x.trim()).filter(Boolean);
+ if(kind==='topic'){ arr=(typeof dedupeTopicList==='function'?dedupeTopicList(arr.map(x=>typeof normalizeTopicName==='function'?normalizeTopicName(x):x)):[...new Set(arr)]); d.detectedTopics=arr; }
+ else if(kind==='school'){ d.detectedSchools=[...new Set(arr)]; }
+ bulkRefreshMetaUI();
+}
+/* V45: নাম ঠিক করার নিজস্ব পরিষ্কার box — browser-এর prompt()-এ ফোনে সব লেখা select হয়ে থাকত, একটা backspace-এ পুরোটা মুছে যেত। এখানে cursor শেষে থাকে, select থাকে না (চাইলে "সব মুছুন") */
+function bulkRenameMeta(kind,name){
+ const label={topic:'Topic',school:'School',year:'Year',board:'Board'}[kind]||'';
+ const old=document.getElementById('bulkRenameModal'); if(old) old.remove();
+ const has=d=>{ const arr=kind==='topic'?d.detectedTopics:kind==='school'?d.detectedSchools:kind==='year'?d.detectedYears:d.detectedBoards; return (Array.isArray(arr)?arr:[]).some(v=>String(v).trim()===name)||(kind==='year'&&String(d.detectedYear||'').trim()===name)||(kind==='board'&&String(d.detectedBoard||'').trim()===name); };
+ const cnt=(bulkDetectedDrafts||[]).filter(has).length;
+ const m=document.createElement('div'); m.className='modal'; m.id='bulkRenameModal'; m.style.zIndex='10060';
+ m.innerHTML='<div class="modalBox" style="max-width:440px"><div class="modalHead"><h3>✏️ '+esc(label)+' ঠিক করুন</h3><button type="button" class="secondary" style="width:auto;margin:0;padding:8px 12px" id="bulkRenameX">✕</button></div>'
+  +'<textarea id="bulkRenameInput" rows="2" style="width:100%;font-size:16px;line-height:1.5" spellcheck="false"></textarea>'
+  +'<div style="display:flex;justify-content:space-between;align-items:center;margin:6px 0"><span class="small">'+cnt+' টি প্রশ্নে বদলাবে</span><button type="button" class="light" id="bulkRenameClear" style="width:auto;margin:0;padding:5px 10px;font-size:13px">সব মুছুন</button></div>'
+  +'<div class="modalActions"><button type="button" class="secondary" id="bulkRenameCancel">বাতিল</button><button type="button" id="bulkRenameSave">✓ Save</button></div></div>';
+ document.body.appendChild(m);
+ const inp=m.querySelector('#bulkRenameInput'); inp.value=name;
+ const close=()=>{ try{ m.remove(); }catch(e){} };
+ m.querySelector('#bulkRenameX').onclick=close; m.querySelector('#bulkRenameCancel').onclick=close;
+ m.querySelector('#bulkRenameClear').onclick=()=>{ inp.value=''; inp.focus(); };
+ m.querySelector('#bulkRenameSave').onclick=()=>{ const v=inp.value; if(!String(v).replace(/\s+/g,' ').trim()){ alert('নাম ফাঁকা রাখা যাবে না। বাদ দিতে তালিকার ✕ চাপুন।'); return; } close(); __bulkApplyRename(kind,name,v); };
+ setTimeout(()=>{ try{ inp.focus(); const L=inp.value.length; inp.setSelectionRange(L,L); }catch(e){} },60);
+}
+function __bulkApplyRename(kind,name,raw){
+ let nv=String(raw||'').replace(/\s+/g,' ').trim(); if(kind==='topic'&&typeof normalizeTopicName==='function') nv=normalizeTopicName(nv);
+ if(!nv||nv===name) return;
+ const mapArr=arr=>[...new Set((Array.isArray(arr)?arr:[]).map(v=>String(v).trim()===name?nv:String(v).trim()).filter(Boolean))];
+ (bulkDetectedDrafts||[]).forEach(d=>{
+  if(kind==='topic') d.detectedTopics=mapArr(d.detectedTopics);
+  else if(kind==='school') d.detectedSchools=mapArr(d.detectedSchools);
+  else if(kind==='year'){
+   d.detectedYears=mapArr(d.detectedYears); if(String(d.detectedYear||'').trim()===name) d.detectedYear=nv;
+   d.detectedExams=[...new Set((Array.isArray(d.detectedExams)?d.detectedExams:[]).map(e=>{const pp=String(e).split(' - '); if(pp[0].trim()===name) pp[0]=nv; return pp.join(' - ');}))];
+  }else if(kind==='board'){
+   d.detectedBoards=mapArr(d.detectedBoards); if(String(d.detectedBoard||'').trim()===name) d.detectedBoard=nv;
+   d.detectedExams=[...new Set((Array.isArray(d.detectedExams)?d.detectedExams:[]).map(e=>{const pp=String(e).split(' - '); if(pp.length>1&&pp.slice(1).join(' - ').trim()===name) return pp[0]+' - '+nv; return String(e);}))];
+  }
+ });
+ const selId={topic:'bulkPasteTopicsSelect',school:'bulkPasteSchoolSelect',year:'bulkPasteYearSelect',board:'bulkPasteBoardSelect'}[kind];
+ const selEl=selId?document.getElementById(selId):null;
+ if(selEl&&[...selEl.options].some(o=>o.selected&&o.value===name)){ [...selEl.options].forEach(o=>{ if(o.value===name) o.selected=false; }); try{ renderBulkPasteMetaDropdown(selId); }catch(e){} }
+ bulkRefreshMetaUI();
 }
 function bulkRemoveMeta(kind,name){
  const label={topic:'Topic',school:'School',year:'Year',board:'Board'}[kind]||'';
@@ -4031,7 +4106,7 @@ function bulkPasteMetaPanelsHTML(visible){
     const previewText=ocrPlainPreview(d.type==='cq'?(d.stimulus||d.cqParts||d.q):(d.q||''));
     return '<div class="small" style="display:flex;gap:6px;align-items:flex-start;padding:4px 0;border-top:1px dashed #e3d9bd"><b style="min-width:34px">'+(d.i+1)+'.</b><span style="flex:1">'+(esc(previewText)||'<i>(প্রশ্ন খালি)</i>')+'</span><button type="button" class="light" style="width:auto;margin:0;padding:3px 8px;font-size:12px" onclick="focusBulkPasteItem('+d.i+')">যান</button></div>';
    }).join('');
-   return '<div class="topicBlock"><div class="topicEditRow"><span class="small">'+(k+1)+'.</span><span style="flex:1;font-weight:600">'+esc(name)+'</span><span class="small">'+arr.length+' প্রশ্ন</span><button type="button" class="light" style="width:auto;margin:0;padding:6px 10px" onclick="ocrToggleTopicList(this)">▾</button><button type="button" class="danger" style="width:auto;margin:0;padding:6px 10px" data-kind="'+escAttr(kind)+'" data-name="'+escAttr(name)+'" onclick="bulkRemoveMeta(this.dataset.kind,this.dataset.name)">✕</button></div><div class="topicMcqList" style="display:none;margin:2px 0 8px 22px">'+items+'</div></div>';
+   return '<div class="topicBlock"><div class="topicEditRow"><span class="small">'+(k+1)+'.</span><span style="flex:1;font-weight:600">'+esc(name)+'</span><span class="small">'+arr.length+' প্রশ্ন</span><button type="button" class="light" style="width:auto;margin:0;padding:6px 10px" onclick="ocrToggleTopicList(this)">▾</button><button type="button" class="light" style="width:auto;margin:0;padding:6px 10px" data-kind="'+escAttr(kind)+'" data-name="'+escAttr(name)+'" onclick="bulkRenameMeta(this.dataset.kind,this.dataset.name)">✏️</button><button type="button" class="danger" style="width:auto;margin:0;padding:6px 10px" data-kind="'+escAttr(kind)+'" data-name="'+escAttr(name)+'" onclick="bulkRemoveMeta(this.dataset.kind,this.dataset.name)">✕</button></div><div class="topicMcqList" style="display:none;margin:2px 0 8px 22px">'+items+'</div></div>';
   }).join('');
   return '<div class="ocrTopicPanel"><details'+(window[openKey]?' open':'')+' ontoggle="window[this.dataset.openKey]=this.open" data-open-key="'+escAttr(openKey)+'"><summary style="cursor:pointer;font-weight:700">'+title+' — '+groups.size+' টি · '+totalQ+' প্রশ্ন (চাপলে খোলে)</summary><div class="small" style="margin:6px 0">▾ চাপলে ওই তালিকার প্রশ্নগুলো দেখা যাবে; "যান" চাপলে সেই প্রশ্নে যাবে। ✕ চাপলে এই import থেকে বাদ যাবে (প্রশ্নগুলো থাকবে)।</div>'+rows+'</details></div>';
  }).join('');
@@ -4120,9 +4195,7 @@ function bulkRefreshIncompletePanel(){
   });
 }
 function bulkGoToDraft(i){
-  const go=()=>{ const el=document.getElementById("bulkPasteCard-"+i); if(!el) return;
-    el.scrollIntoView({block:"center",behavior:"smooth"});
-    el.style.transition="box-shadow .3s"; el.style.boxShadow="0 0 0 3px #f59e0b"; setTimeout(()=>{ el.style.boxShadow=""; },1800); };
+  const go=()=>{ const el=document.getElementById("bulkPasteCard-"+i); if(!el) return; __bulkScrollToCard(el,'#f59e0b'); };
   if(!document.getElementById("bulkPasteCard-"+i)){ bulkPasteActiveFilter="all"; renderBulkPasteReview(); setTimeout(go,60); } else go();
 }
 function bulkSkipDraft(i){
@@ -4195,7 +4268,11 @@ function renderBulkPasteReview(){
   const isChecked=isAllowed && d.keep!==false;
   const meta=getBulkDraftEffectiveMeta(d);
   const metaBadges=[...new Set([...meta.topics,...meta.exams,...meta.schools])];
-  const metaHtml=metaBadges.length?`<div class="bank-source-reference" style="margin:6px 0">${metaBadges.map(esc).join(", ")}</div>`:"";
+   const metaHtml=`<div id="bulkMeta-${d.i}" class="bank-source-reference" style="margin:6px 0${metaBadges.length?'':';display:none'}">${metaBadges.map(esc).join(", ")}</div>
+    <details style="margin:4px 0 8px"><summary style="cursor:pointer;font-size:13px;color:#214f82;font-weight:700">✏️ Topic / School</summary>
+     <input type="text" placeholder="Topic (একাধিক হলে কমা দিয়ে)" value="${esc((Array.isArray(d.detectedTopics)?d.detectedTopics:[]).join(', '))}" style="width:100%;margin-top:6px" onchange="bulkSetCardMeta(${d.i},'topic',this.value)">
+     <input type="text" placeholder="School" value="${esc((Array.isArray(d.detectedSchools)?d.detectedSchools:[]).join(', '))}" style="width:100%;margin-top:6px" onchange="bulkSetCardMeta(${d.i},'school',this.value)">
+    </details>`;
   const editorHtml=d.type==="cq"
    ? `<div style="margin-top:8px">
        <label style="display:block;font-weight:700;margin-bottom:4px">উদ্দীপক Edit</label>
@@ -4236,7 +4313,7 @@ function renderBulkPasteReview(){
   ${showFilterSelect?`<select id="bulkPasteReviewFilter" onchange="bulkPasteActiveFilter=this.value;renderBulkPasteReview()" style="width:100%;margin:8px 0">${tabs}</select>`:''}
   ${bulkSkippedPanelHTML()}
   ${bulkIncompletePanelHTML()}
-   ${bulkPasteMetaPanelsHTML(visible)}
+   <div id="bulkMetaPanelsWrap">${bulkPasteMetaPanelsHTML(visible)}</div>
   <div>${list}</div>
   <div class="modalActions">
    <button type="button" id="bulkSelectAllBtn" class="light" onclick="selectAllBulkPaste(true)">☑️ Select All</button>
@@ -4494,8 +4571,14 @@ function splitSectionBodyV7(body,sec){
  if(blocks.length){
   const _pos=text.indexOf(blocks[0]);
   if(_pos>0){
-   const _keep=text.slice(0,_pos).split("\n").map(x=>x.trim()).filter(x=>x&&(bulkTopicHeadingV7(x)||(/^(?:অনুশীলন|অনুশীলনী|পাঠ্যবইয়ের|পাঠ্যবইয়ের|বহুপদী|অভিন্ন\s*তথ্য|অধিকতর|সাধারণ\s*বহুনির্বাচনি|বহুনির্বাচনি|বহু\s*নির্বাচনি)/u.test(x)&&x.length<100&&!/[?？]/.test(x))));
-   if(_keep.length) blocks[0]=_keep.join("\n")+"\n"+blocks[0];
+   const _pre=text.slice(0,_pos).split("\n").map(x=>x.trim()).filter(Boolean);
+   /* V46: প্রথম প্রশ্নের আগের "উদ্দীপক (১৮৪ ও ১৮৫ নং প্রশ্নের জন্য): ..." লাইন আগে হারিয়ে যেত; এখন রেখে দেওয়া হয় */
+   const _hdS=/(?:নং\s*প্রশ্ন|প্রশ্ন(?:গুলো|সমূহ)?(?:র|ের)?\s*উত্তর\s*(?:দাও|দিন|লেখ|কর))/u;
+   const _hi=_pre.findIndex(x=>_hdS.test(x)&&/[০-৯0-9]/.test(x.split(_hdS)[0]));
+   const _stim=_hi>=0?_pre.slice(_hi):[];
+   const _keep=(_hi>=0?_pre.slice(0,_hi):_pre).filter(x=>x&&(bulkTopicHeadingV7(x)||(/^(?:অনুশীলন|অনুশীলনী|পাঠ্যবইয়ের|পাঠ্যবইয়ের|বহুপদী|অভিন্ন\s*তথ্য|অধিকতর|সাধারণ\s*বহুনির্বাচনি|বহুনির্বাচনি|বহু\s*নির্বাচনি)/u.test(x)&&x.length<100&&!/[?？]/.test(x))));
+   const _all=[..._keep,..._stim];
+   if(_all.length) blocks[0]=_all.join("\n")+"\n"+blocks[0];
   }
  }
  return blocks;
@@ -4589,7 +4672,10 @@ function splitTypedPastedQuestionBlocksV18(raw){
    heads.push({i,type:eff});
   }
  });
- if(!heads.length){if((text.match(/^[ \t]*(?:[*•▪-]\s+)?(?:\*\*)?উদ্দীপক\s*[:：।]/gmu)||[]).length>=2)return moveTrailingHeadingsV15(splitSectionBodyV7(text,"cq").map(block=>({block,typeHint:"",section:"cq"})));const _bb=splitBulletBlocksV9(text);return moveTrailingHeadingsV15((_bb||splitInlineNumberedBlocks(text)).map(block=>({block,typeHint:"",section:""})));}
+ if(!heads.length){if((text.match(/^[ \t]*(?:[*•▪-]\s+)?(?:\*\*)?উদ্দীপক\s*[:：।]/gmu)||[]).length>=2)return moveTrailingHeadingsV15(splitSectionBodyV7(text,"cq").map(block=>({block,typeHint:"",section:"cq"})));const _bb=splitBulletBlocksV9(text);const _arr=(_bb||splitInlineNumberedBlocks(text));
+  /* V46: লেখার একদম শুরুতে (প্রথম প্রশ্নের আগে) "নিচের তথ্যের আলোকে (১ ও ২) নং প্রশ্নের উত্তর দাও: ..." থাকলে সেটা হারাবে না */
+  if(_arr.length){ const _pos=text.indexOf(_arr[0]); if(_pos>0){ const _hdS=/(?:নং\s*প্রশ্ন|প্রশ্ন(?:গুলো|সমূহ)?(?:র|ের)?\s*উত্তর\s*(?:দাও|দিন|লেখ|কর))/u; const _pl=text.slice(0,_pos).split("\n").map(x=>x.trim()).filter(Boolean); const _hi=_pl.findIndex(x=>_hdS.test(x)&&/[০-৯0-9]/.test(x.split(_hdS)[0])); if(_hi>=0) _arr[0]=_pl.slice(_hi).join("\n")+"\n"+_arr[0]; } }
+  return moveTrailingHeadingsV15(_arr.map(block=>({block,typeHint:"",section:""})));}
  const out=[];
  if(heads[0].i>0){
   const intro=lines.slice(0,heads[0].i).filter(l=>!isExamDirectionLineV23(l)).join("\n").trim();
@@ -4856,9 +4942,100 @@ function applyAnswerKeyV29(raw,drafts){
     drafts.forEach(d=>{ if(d&&d.type==="mcq"&&!String(d.ans||"").trim()&&d.num){ const a=map.get(toNum(d.num)); if(a) d.ans=a; } });
   }catch(e){ console.warn("answer key",e); }
 }
+/* V42: চ্যাট/Markdown থেকে copy করলে প্রশ্ন-নম্বর হারায়, option-এ "* ক)" bullet এবং উদ্দীপকে "> " blockquote চিহ্ন থাকে। এই ফাংশন সেই লেখাকে স্বাভাবিক নম্বর-যুক্ত রূপে ফিরিয়ে আনে। নম্বর আগে থেকে থাকলে (বা এমন গ্রুপ না থাকলে) লেখা একটুও বদলায় না। */
+function fixUnnumberedMcqText(raw){
+  const bn="০১২৩৪৫৬৭৮৯";
+  const toNum=s=>parseInt(String(s).replace(/[০-৯]/g,d=>bn.indexOf(d)),10);
+  const fmt=(n,beng)=>beng?String(n).replace(/[0-9]/g,d=>bn[+d]):String(n);
+  const orig=String(raw||"");
+  const src=orig.split("\n");
+  /* V43: লাইন ভেঙে যাওয়া উদ্দীপক-header জোড়া লাগাও — "…(১১২ ও ১১৩) নং" + "প্রশ্নের উত্তর দাও: …" */
+  for(let i=0;i<src.length-1;i++){
+    if(/[০-৯0-9]/.test(src[i])&&/(?:নং|প্রশ্ন(?:ের|গুলোর|সমূহের)?)\s*$/u.test(src[i].trim())&&/^\s*>?\s*(?:প্রশ্ন(?:ের|গুলোর|সমূহের)?\s*)?উত্তর\s*(?:দাও|দিন|লেখ|কর)/u.test(src[i+1])){
+      src[i]=src[i].replace(/\s+$/,"")+" "+src[i+1].replace(/^\s*>?\s*/,"");
+      src.splice(i+1,1);
+    }
+  }
+  const quoted=[];
+  const L=src.map(line=>{
+    let t=line, q=false; const m=t.match(/^\s*>+\s?(.*)$/);
+    if(m){ q=true; t=m[1]; }
+    t=t.replace(/^(\s*)[*\-•▪]\s+(?=[\(\[]?\s*[কখগঘAaBbCcDd]\s*[\)\]\.।])/u,"$1");
+    quoted.push(q); return t;
+  });
+  const optIdx=l=>{ const m=String(l).match(/^\s*[\(\[]?\s*([কখগঘAaBbCcDd])\s*[\)\]\.।]\s*\S/u); if(!m) return -1; let k="কখগঘ".indexOf(m[1]); if(k<0) k="abcd".indexOf(m[1].toLowerCase()); return k; };
+  const numRe=/^\s*(?:\*\*)?\s*(?:প্রশ্ন\s*)?([০-৯0-9]{1,4})\s*[.।)\-:：](?![০-৯0-9])\s*\S/u;
+  const ansRe=/^\s*(?:সঠিক\s*)?(?:উত্তর|Ans(?:wer)?)\s*[:：\-–]/iu;
+  const hdrRe=/(?:নং\s*প্রশ্ন|প্রশ্ন(?:গুলো|সমূহ)?(?:র|ের)?\s*উত্তর\s*(?:দাও|দিন|লেখ|কর))|উদ্দীপক\s*[:：।]/u;
+  const headingLike=x=>/^\s*(?:অধ্যায়|টপিক|Topic|পাঠ|অনুশীলন|সাধারণ\s*বহুনির্বাচনি|বহুনির্বাচনি|বহুপদী|অভিন্ন|অ্যাপ্লিকেশন|জ্ঞানমূলক|প্রয়োগ|অনুধাবন|উচ্চতর|সমন্বিত)/u.test(x)||(typeof bulkTopicHeadingV7==="function"&&!!bulkTopicHeadingV7(x));
+  // গ্রুপ: ক,খ,গ,ঘ পরপর (মাঝে continuation লাইন চলবে)
+  const groups=[];
+  for(let i=0;i<L.length;i++){
+    if(optIdx(L[i])!==0) continue;
+    let need=1,last=i;
+    for(let j=i+1;j<L.length&&j<=i+12&&need<4;j++){ const k=optIdx(L[j]); if(k===need){ need++; last=j; } else if(k>=0){ break; } }
+    if(need===4){ let end=last; if(end+1<L.length&&ansRe.test(L[end+1])) end++; groups.push({start:i,optEnd:last,end}); i=last; }
+  }
+  const __cleaned=L.join("\n"), __cleanedDiff=(__cleaned!==orig);
+  if(!groups.length) return __cleanedDiff?__cleaned:raw;
+  const out=[]; let p=0, changed=false, lastNum=0, beng=true, sawNum=false;
+  const scanNums=(a,b)=>{ for(let i=a;i<b;i++){ const m=L[i].match(numRe); if(m){ lastNum=toNum(m[1]); beng=/[০-৯]/.test(m[1]); sawNum=true; } } };
+  for(const g of groups){
+    const pre=[]; for(let i=p;i<g.start;i++) pre.push(i);
+    scanNums(p,g.start);
+    const cq=[0,1,2,3].some(k=>false)||L.slice(g.start,g.optEnd+1).some(x=>/\[\s*[০-৯0-9]\s*\]\s*$/.test(x));
+    const hasNum=pre.some(i=>numRe.test(L[i]));
+    const nonEmpty=pre.filter(i=>L[i].trim());
+    if(cq||hasNum||!nonEmpty.length){ for(let i=p;i<=g.end;i++) out.push(L[i]); p=g.end+1; continue; }
+    // শিরোনাম লাইন (অধ্যায়/টপিক...) স্টেমের বাইরে রাখো
+    let a=0; const head=[]; while(a<nonEmpty.length-1&&headingLike(L[nonEmpty[a]])){ head.push(nonEmpty[a]); a++; }
+    const body=nonEmpty.slice(a);
+    // উদ্দীপকের header
+    let h=-1, nums=[];
+    for(let k=0;k<body.length;k++){ const t=L[body[k]]; const m=t.match(hdrRe); if(m){ const before=t.slice(0,m.index); if(/[০-৯0-9]/.test(before)||quoted[body[k]]){ h=k; nums=(before.match(/[০-৯0-9]{1,4}/g)||[]).map(toNum).filter(n=>n>0); break; } } }
+    let stimIdx=[], stemIdx=body.slice();
+    if(h>=0){
+      let e=h;
+      if(quoted[body[h]]){ while(e+1<body.length&&quoted[body[e+1]]) e++; }
+      else if(body.length-h-1>=2){ e=body.length-2; }
+      stimIdx=body.slice(0,e+1); stemIdx=body.slice(e+1);
+      if(!stemIdx.length){ for(let i=p;i<=g.end;i++) out.push(L[i]); p=g.end+1; continue; }
+    }
+    let n=0;
+    if(nums.length&&h>=0){ n=Math.min(...nums); if(/[০-৯]/.test(L[body[h]])) beng=true; } else n=lastNum+1;
+    if(!(n>0)) n=1;
+    if(!sawNum&&!/[০-৯]/.test(raw)) beng=false;
+    for(const i of head) out.push(L[i]);
+    // বাকি pre লাইন (খালি লাইন সহ) বাদ — উদ্দীপক আগে, তারপর নম্বরসহ প্রশ্ন
+    for(const i of stimIdx) out.push(L[i].trim());
+    out.push(fmt(n,beng)+". "+L[stemIdx[0]].trim());
+    for(let t=1;t<stemIdx.length;t++) out.push(L[stemIdx[t]].trim());
+    for(let i=g.start;i<=g.end;i++) out.push(L[i]);
+    lastNum=n; changed=true; p=g.end+1;
+  }
+  if(!changed) return __cleanedDiff?__cleaned:raw;
+  for(let i=p;i<L.length;i++) out.push(L[i]);
+  return out.join("\n");
+}
+
+/* V46: উদ্দীপকের নম্বর ও পরিষ্কার লেখা */
+function __stimNumsV46(pre){
+ const ns=(String(pre).match(/[০-৯0-9]{1,4}/g)||[]).map(x=>parseInt(String(x).replace(/[০-৯]/g,d=>"০১২৩৪৫৬৭৮৯".indexOf(d)),10)).filter(n=>n>0);
+ if(!ns.length) return {set:null,max:0};
+ const set=new Set();
+ if(/[–—-]|থেকে|হতে/u.test(pre)&&ns.length>=2){ for(let k=Math.min(ns[0],ns[1]);k<=Math.max(ns[0],ns[1]);k++) set.add(k); } else ns.forEach(k=>set.add(k));
+ return {set,max:Math.max(...set)};
+}
+function __stimCleanV46(t){
+ let x=String(t||"").replace(/^[ \t]*>+[ \t]?/gm,"").trim();
+ const m=x.match(/^\s*(?:\*\*)?উদ্দীপক\s*\([^)\n]*\)\s*(?:\*\*)?\s*[:：]\s*(?:\*\*)?\s*/u);
+ if(m&&x.length>m[0].length+5) x=x.slice(m[0].length).trim();
+ return x;
+}
 function saveBulkQuestionText(){
  const selectedType=activeQuestionType||"mcq";
- const raw=stripAiNotesText(fixLostNewlines(document.getElementById("bulkQuestionText")?.value||"")).replace(/[ \t]*\bPDF\s*\+\s*[0-9০-৯]+\b/giu,"");
+ let raw=stripAiNotesText(fixLostNewlines(document.getElementById("bulkQuestionText")?.value||"")).replace(/[ \t]*\bPDF\s*\+\s*[0-9০-৯]+\b/giu,"");
+ try{ raw=fixUnnumberedMcqText(raw); }catch(e){ console.warn("fixUnnumberedMcqText",e); }   // V42: নম্বরহীন (চ্যাট থেকে copy) MCQ ঠিক করা
  const typedBlocks=splitTypedPastedQuestionBlocks(raw);
  const blocks=typedBlocks.map(x=>x.block);
  if(!blocks.length){alert("প্রশ্নের text paste করুন।");return;}
@@ -4866,13 +5043,14 @@ function saveBulkQuestionText(){
  let skippedBlocksV7=0; const skippedListV7=[], skippedHdrV7=[]; /* V35: পড়া যায়নি এমন অংশ দেখানোর জন্য */
  let activeSectionExams=[], activeSectionYears=[], activeSectionBoards=[]; let blockMetaV24=null;
  let curTopicV7="", pendingTopicV7="";
- let carryStimV35=null; /* V35: আগের ব্লকের শেষে থাকা "(১১২ ও ১১৩) নং প্রশ্নের উত্তর দাও: ..." উদ্দীপক পরের প্রশ্নে বসানোর জন্য */
+ let carryStimV35=[];   /* V48: একাধিক উদ্দীপক একসাথে জমা থাকতে পারে (আগেরটার প্রশ্ন বাকি থাকতেই পরেরটা এসে যায়) */ /* V35: আগের ব্লকের শেষে থাকা "(১১২ ও ১১৩) নং প্রশ্নের উত্তর দাও: ..." উদ্দীপক পরের প্রশ্নে বসানোর জন্য */
  const _bnV35=x=>parseInt(String(x||"").replace(/[০-৯]/g,d=>"০১২৩৪৫৬৭৮৯".indexOf(d)),10);
  const pushDraft=item=>{
   let enriched={...item};
-  if(enriched.type==="mcq"&&carryStimV35){const _c=carryStimV35,_n=_bnV35(enriched.num);
-   if(_c.nums){ if(_c.nums.has(_n)){ if(!String(enriched.stimulus||"").trim()) enriched.stimulus=_c.text; } else if(_n>_c.max) carryStimV35=null; }
-   else { if(!String(enriched.stimulus||"").trim()) enriched.stimulus=_c.text; carryStimV35=null; } }
+  if(enriched.type==="mcq"&&carryStimV35.length){const _n=_bnV35(enriched.num);
+   for(let _ci=carryStimV35.length-1;_ci>=0;_ci--){ const _c=carryStimV35[_ci];
+    if(_c.nums){ if(_c.nums.has(_n)){ if(!String(enriched.stimulus||"").trim()) enriched.stimulus=_c.text; } else if(_n>_c.max) carryStimV35.splice(_ci,1); }
+    else { if(!String(enriched.stimulus||"").trim()) enriched.stimulus=_c.text; carryStimV35.splice(_ci,1); } } }
   enriched.detectedSchools=[...new Set([...(Array.isArray(enriched.detectedSchools)?enriched.detectedSchools:[]),...blockSchoolsV22])];
    {const _b=blockMetaV24||{}, A=v=>Array.isArray(v)?v:[];
     enriched.detectedSchools=[...new Set([...enriched.detectedSchools,...A(_b.schools)])];
@@ -4904,6 +5082,13 @@ function saveBulkQuestionText(){
    const _mcqOkV26=!effType||effType==="mcq";
   const rawLines=blocks[bi].split("\n");
   if(pendingTopicV7){curTopicV7=pendingTopicV7;pendingTopicV7="";}
+   /* V46: ব্লকের শুরুতে (সেকশন শিরোনামের পরে) "উদ্দীপক (১৮৪ ও ১৮৫ নং প্রশ্নের জন্য): ..." থাকলে প্রথম প্রশ্নের আগের সেই লাইনগুলো উদ্দীপক হিসেবে নিয়ে নম্বর অনুযায়ী প্রশ্নে বসাও */
+   { const _hd=/(?:নং\s*প্রশ্ন|প্রশ্ন(?:গুলো|সমূহ)?(?:র|ের)?\s*উত্তর\s*(?:দাও|দিন|লেখ|কর))/u;
+     const _nq=/^\s*(?:\*\*)?\s*[০-৯0-9]{1,4}\s*[.।)\-:：](?![০-৯0-9])\s*\S/u;
+     let _hs=-1; for(let k=0;k<Math.min(rawLines.length,10);k++){ const t=rawLines[k]; if(_nq.test(t)) break; if(_hd.test(t)&&/[০-৯0-9]/.test(t.split(_hd)[0])){ _hs=k; break; } }
+     if(_hs>=0){ let _qn=-1; for(let k=_hs+1;k<Math.min(rawLines.length,_hs+14);k++){ if(_nq.test(rawLines[k])){ _qn=k; break; } }
+       if(_qn>_hs){ const _sl=rawLines.splice(_hs,_qn-_hs); const _nm=__stimNumsV46(_sl[0].split(_hd)[0]);
+         carryStimV35.push({text:__stimCleanV46(_sl.join("\n")),nums:_nm.set,max:_nm.max}); } } }
   // V7: শুরুর intro/topic লাইন সরানো
   while(rawLines.length){
    const l0=rawLines[0];
@@ -4949,6 +5134,10 @@ function saveBulkQuestionText(){
    while(rawLines.length){
     const ll=rawLines[rawLines.length-1];
     if(!ll.trim()){rawLines.pop();continue;}
+    { /* V42: শেষে "(১৯১–১৯২) নং প্রশ্নের উত্তর দাও:" উদ্দীপক থাকলে তার নিচের (ছোট) লাইনগুলোকে Topic ভেবে মুছো না — ওগুলো উদ্দীপকের অংশ */
+      const _hdrE=/(?:নং\s*প্রশ্ন|প্রশ্ন(?:গুলো|সমূহ)?(?:র|ের)?\s*উত্তর\s*(?:দাও|দিন|লেখ|কর))/u;
+      const _hi=rawLines.findIndex((x,idx)=>idx>=3&&idx>=Math.max(1,rawLines.length-10)&&_hdrE.test(x)&&/[০-৯0-9]/.test(x.split(_hdrE)[0]));
+      if(_hi>=0&&rawLines.length-1>_hi&&(rawLines.slice(0,_hi).some(x=>/^\s*(?:উত্তর|সঠিক\s*উত্তর)\s*[:：]/u.test(x))||rawLines.slice(0,_hi).some(x=>/^\s*(?:[*\-•▪]\s*)?[\(\[]?\s*[ঘDd]\s*[\)\]\.।]\s*\S/u.test(x)))) break; }
     if(rawLines.length>1 && isSkipOnlyTrail(ll)){rawLines.pop();continue;}
     const tp=bulkTopicHeadingV7(ll);
     if(tp&&rawLines.length>1){if(!pendingTopicV7)pendingTopicV7=tp;rawLines.pop();continue;}
@@ -4970,14 +5159,15 @@ function saveBulkQuestionText(){
    }
   }
   // V35: এই ব্লকের শেষে পরের প্রশ্নগুলোর উদ্দীপক থাকলে (MCQ-এর উত্তরের পরে) আলাদা করে পরের প্রশ্নে পাঠাও
-  { const _hasAnsBefore=rawLines.some(x=>/^\s*(?:উত্তর|সঠিক\s*উত্তর)\s*[:：]/u.test(x));
-    const _si=rawLines.findIndex((ln,idx)=>idx>=3&&idx>=Math.max(1,rawLines.length-6)&&/প্রশ্নের\s*উত্তর\s*দাও/u.test(ln)&&/[০-৯0-9]/.test(ln.split(/প্রশ্নের\s*উত্তর\s*দাও/u)[0]));
+  { const _hasAnsBefore=rawLines.some(x=>/^\s*(?:উত্তর|সঠিক\s*উত্তর)\s*[:：]/u.test(x))||rawLines.some(x=>/^\s*(?:[*\-•▪]\s*)?[\(\[]?\s*[ঘDd]\s*[\)\]\.।]\s*\S/u.test(x));
+    const _hdrV42=/(?:নং\s*প্রশ্ন|প্রশ্ন(?:গুলো|সমূহ)?(?:র|ের)?\s*উত্তর\s*(?:দাও|দিন|লেখ|কর))/u;   // V42: দাও/দিন/লেখ/কর, "নং প্রশ্ন"
+    const _si=rawLines.findIndex((ln,idx)=>idx>=3&&idx>=Math.max(1,rawLines.length-10)&&_hdrV42.test(ln)&&/[০-৯0-9]/.test(ln.split(_hdrV42)[0]));
     if(_hasAnsBefore&&_si>=3){
-      const _pre=rawLines[_si].split(/প্রশ্নের\s*উত্তর\s*দাও/u)[0];
+      const _pre=rawLines[_si].split(_hdrV42)[0];
       const _ns=(_pre.match(/[০-৯0-9]{1,3}/g)||[]).map(_bnV35).filter(n=>n>0);
       let _set=null,_max=0;
       if(_ns.length){ _set=new Set(); if(/[–—-]|থেকে|হতে/u.test(_pre)&&_ns.length>=2){ for(let k=Math.min(_ns[0],_ns[1]);k<=Math.max(_ns[0],_ns[1]);k++)_set.add(k); } else _ns.forEach(k=>_set.add(k)); _max=Math.max(..._set); }
-      carryStimV35={text:rawLines.slice(_si).join("\n").trim(),nums:_set,max:_max};
+      carryStimV35.push({text:__stimCleanV46(rawLines.slice(_si).join("\n")),nums:_set,max:_max});
       rawLines.length=_si;
     } }
   // Check if the first line of this block is a Board+Year heading (e.g. "১. ঢাকা বোর্ড ২০২৩ (সম্পূর্ণ সৃজনশীল প্রশ্ন)")
@@ -5018,7 +5208,7 @@ function saveBulkQuestionText(){
     if(!parsed.length)parsed=parseUnnumberedOptionMcq(clean)||[];
   }catch(e){console.warn(e);}
   const m=parsed.find(d=>d&&String(d.q||"").trim()&&Array.isArray(d.opts)&&d.opts.filter(x=>String(x||"").trim()).length===4&&String(d.ans||"").trim());
-  const mLoose=(!m&&(!/উদ্দীপক|সৃজনশীল/u.test(block)&&!/—\s*[১-৪1-4]/.test(block)))?parsed.find(d=>d&&String(d.q||"").trim()&&Array.isArray(d.opts)&&d.opts.filter(x=>String(x||"").trim()).length===4&&!__optsLookLikeQuestions(d.opts)):null; // V19: MCQ সেকশনে উত্তর-চাবি না থাকলেও প্রশ্ন রাখো, উত্তর রিভিউতে বাছাই করা যাবে
+  const mLoose=(!m&&((!/উদ্দীপক|সৃজনশীল/u.test(block)||(!/সৃজনশীল/u.test(block)&&/[?？]/.test(block)))&&!/—\s*[১-৪1-4]/.test(block)&&!/\[\s*[১-৪1-4]\s*\]/.test(block)))?parsed.find(d=>d&&String(d.q||"").trim()&&Array.isArray(d.opts)&&d.opts.filter(x=>String(x||"").trim()).length===4&&!__optsLookLikeQuestions(d.opts)):null; // V19: MCQ সেকশনে উত্তর-চাবি না থাকলেও প্রশ্ন রাখো, উত্তর রিভিউতে বাছাই করা যাবে
   // V183: ২-৩টি Option পাওয়া গেলে এটি MCQ-ই — SQ-তে না পাঠিয়ে MCQ হিসেবে রাখো, রিভিউতে "অসম্পূর্ণ (N টি Option নেই)" দেখাবে
    if(_mcqOkV26&&!m&&!mLoose&&!writtenTabV7&&(!secHint||secHint==="mcq")&&!/উদ্দীপক|সৃজনশীল/u.test(block)){
      const _mp=parsed.find(d=>d&&String(d.q||"").trim()&&Array.isArray(d.opts)&&(()=>{const n=d.opts.filter(x=>String(x||"").trim()).length;return n>=2&&n<4&&__optsLookLikeMcq(d.opts);})());
@@ -11842,6 +12032,7 @@ function recalcPrintMarks(){
 function preparePrint(){
   try{ const _sel=document.getElementById("printImageSize"); const _sv=localStorage.getItem("sscPrintImgSize"); if(_sel&&_sv) _sel.value=_sv; }catch(e){}
   try{ const _pq=document.getElementById("printQuality"); const _qv=localStorage.getItem("sscPrintQuality"); if(_pq&&_qv!==null) _pq.checked=(_qv==="1"); }catch(e){}
+  try{ const _as=document.getElementById("printAutoSize"); const _av=localStorage.getItem("sscPrintAutoSize"); if(_as&&_av!==null) _as.checked=(_av==="1"); }catch(e){}
   const data=addDisplayNumbers(getSelectionViewData());
   if(!data.length){alert("আগে প্রশ্ন select করুন।");return;}
   const subjects=[...new Set(data.map(x=>x.subject).filter(Boolean))];
@@ -12021,6 +12212,23 @@ async function doPrint(){
       return sectionHeading+(stem?`<div class="stimulus-group">${stem}${qs}</div>`:qs);
     };
 
+  /* V47: ছাপার লেখা — (১) line-height খুব কম (১.০২–১.০৮) ছিল: বাংলা লেখা গায়ে গায়ে লাগত ও কলামের মাথায় প্রথম লাইনের উপরের অংশ কেটে যেত; এখন যথেষ্ট line-height ও কলামের মাথায় সামান্য ফাঁকা। (২) প্রশ্ন কম (পৃষ্ঠা অনেক ফাঁকা) হলে লেখা ও ফাঁকা স্বয়ংক্রিয়ভাবে একটু বড় (Auto Size); প্রশ্ন বেশি হলে আগের মাপেই। */
+  const __v47Css=sc=>{
+    const B="html body .paper-pages.paper-pages.paper-pages .paper-page.paper-page";
+    /* V48: প্রশ্ন বেশি (পৃষ্ঠা ভরা, sc=1) হলে line-height মাঝারি (১.২২) — লেখা গায়ে লাগে না, কিন্তু বেশি ফাঁকাও হয় না; প্রশ্ন কম (sc>1) হলে বেশি ফাঁকা (১.৩)। কলামের নিজের মাথায় padding — কলামের overflow:hidden প্রথম লাইনের উপরের অংশ কাটত */
+    const roomy=sc>1.04, lhQ=roomy?"1.3":"1.22", lhO=roomy?"1.25":"1.2";
+    return `@media print{
+${B} .page-question-columns{padding-top:0.6mm!important}
+${B} .question-column{zoom:${sc}!important;padding-top:1mm!important}
+${B} .question-column .printQ{margin-bottom:${roomy?"1.3":"0.7"}mm!important}
+${B} .question-column .printQ .qline,${B} .question-column .printQ .qline .q-text{line-height:${lhQ}!important}
+${B} .question-column .printQ .opts,${B} .question-column .printQ .opts>span{line-height:${lhO}!important}
+${B} .question-column .printQ .opts{row-gap:${roomy?"1.2":"0.5"}px!important}
+}`;
+  };
+  const setV47Style=sc=>{ const old=document.getElementById("v47Style"); if(old) old.remove(); const st=document.createElement("style"); st.id="v47Style"; st.textContent=__v47Css(sc); document.body.appendChild(st); };
+  const __autoSize=(()=>{ const e=document.getElementById("printAutoSize"); const on=e?!!e.checked:true; try{ localStorage.setItem("sscPrintAutoSize",on?"1":"0"); }catch(_){} return on; })();
+  const __fitRun=async(__scale)=>{
   const pages=[];
   {
     // ===== V68: paper size + sequential numbering =====
@@ -12178,6 +12386,23 @@ html body ${B} .page-question-columns.page-question-columns{flex:1 1 auto!import
         }
       }
     });
+    pages.__sum=allGroups.reduce((a,g)=>a+hOf(g),0);
+    pages.__cap=Math.max(1,rawPages.length*2*colCapBase-headingH-(hasProfile?profileH:0));
+  }
+  return pages;
+  };
+  setV47Style(1);
+  let pages=await __fitRun(1);
+  if(__autoSize && pages.__sum/pages.__cap<0.72){   // পৃষ্ঠা অনেক ফাঁকা — লেখা বড় করে ভরাট (পৃষ্ঠা সংখ্যা না বাড়িয়ে)
+    const __P1=pages.length, f0=pages.__sum/pages.__cap;
+    let sc=Math.min(1.5,Math.sqrt(0.86/Math.max(0.05,f0))), ok=false;
+    for(let t=0;t<4&&sc>=1.06;t++){
+      setV47Style(sc);
+      const pp=await __fitRun(sc);
+      if(pp.length<=__P1 && pp.__sum/pp.__cap<=0.93){ pages=pp; ok=true; break; }
+      sc=1+(sc-1)*0.72;
+    }
+    if(!ok){ setV47Style(1); pages=await __fitRun(1); }
   }
   const normalizeAnswer=v=>{const a=String(v||"").trim().toUpperCase();return ({"ক":"A","খ":"B","গ":"C","ঘ":"D"})[a]||(/^[ABCD]$/.test(a)?a:"");};
   area.innerHTML=`<div class="paper-pages ${__imgCls}">${pages.map((page,pageIndex)=>{
@@ -14306,6 +14531,6 @@ html[data-theme="dark"] .mcq-photo,html[data-theme="dark"] .questionPhotoSide{ba
   if(document.readyState === "complete") restore(); else window.addEventListener("load", restore);
 })();
 </script>
-<div id="sscVer" style="position:fixed;left:50%;transform:translateX(-50%);bottom:2px;z-index:9997;font:10px sans-serif;color:#64748b;opacity:.7;pointer-events:none">v41</div><style>@media print{#sscVer{display:none!important}}</style>
+<div id="sscVer" style="position:fixed;left:50%;transform:translateX(-50%);bottom:2px;z-index:9997;font:10px sans-serif;color:#64748b;opacity:.7;pointer-events:none">v48</div><style>@media print{#sscVer{display:none!important}}</style>
 </body>
 </html>
