@@ -2,7 +2,7 @@
 
 <html lang="bn" translate="no" class="notranslate">
 <head>
-<meta name="ssc-build" content="v102">
+<meta name="ssc-build" content="v108">
 <meta name="google" content="notranslate">
 <meta charset="utf-8"/>
 <meta content="width=device-width,initial-scale=1" name="viewport"/>
@@ -74,7 +74,7 @@ button.light{background:#e9eef7;color:#245a9b;border:1px solid #b8c7df}
 .selectLine input{width:22px;height:22px;margin:0;flex:none}
 .answer{font-size:13px;color:#666;margin-top:6px}
 .bank-answer-box{display:inline-block;min-width:78px;box-sizing:border-box;margin-top:8px;padding:5px 12px;border:1px solid #8796a8;border-radius:5px;background:#f8fafc;color:#222;font-size:13px;line-height:1.35}
-.bank-answer-box b{margin-right:5px}.bank-source-reference{font-size:12px;line-height:1.4;color:#475569;margin-top:5px;padding:5px 8px;background:#f1f6fc;border-left:3px solid #7da5d4;border-radius:4px;overflow-wrap:anywhere}.bank-source-reference b{color:#245a9b}
+.bank-answer-box b{margin-right:5px}.qb-right{background:#dcfce7;color:#166534;font-weight:700;border-radius:6px;padding:2px 8px;margin:1px -8px}.qb-right::after{content:" ✓"}html[data-theme="dark"] .qb-right{background:#14532d!important;color:#dcfce7!important}.bank-source-reference{font-size:12px;line-height:1.4;color:#475569;margin-top:5px;padding:5px 8px;background:#f1f6fc;border-left:3px solid #7da5d4;border-radius:4px;overflow-wrap:anywhere}.bank-source-reference b{color:#245a9b}
 .empty{text-align:center;padding:25px;color:#777}
 .sticky{position:sticky;top:0;z-index:10;background:#fff;box-shadow:0 2px 8px #0002;padding:8px 12px;display:flex;gap:7px;align-items:center}
 .sticky span{flex:1;font-size:16px}
@@ -792,6 +792,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 </div>
 </details>
 </section>
+<section class="card"><details id="qbPapersBox"><summary style="font-weight:700;cursor:pointer">📁 Saved প্রশ্নপত্র</summary><div id="qbPapers"></div></details></section>
 <section class="card" id="homeCard"></section>
 <style>#homeCard .g{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}#homeCard .d,#homeCard .s{grid-template-columns:repeat(2,minmax(0,1fr))}
 #homeCard button{width:100%;margin:0;padding:14px 6px;border:2px solid transparent;border-radius:12px;background:#eef1f6;color:#111827;font-size:15px}
@@ -2922,6 +2923,9 @@ const boardShortName = value => {
     for(const [pattern,short] of aliases) if(pattern.test(normalized)) return short;
     return raw.replace(/\s*বোর্ড$/i,"").replace(/\s*board$/i,"").trim();
   };
+/* V108: আলাদা Ans box নয়, সঠিক option রঙিন; উত্তর না থাকলে আগের box থাকে */
+function qbOptions(x){ const right=String(x.ans||"").trim().toUpperCase();
+  return [..."ABCD"].map((L,i)=>`<div${L===right?' class="qb-right"':''}>${L}) ${renderBankQuestionText((x.opts||[])[i]||"")}</div>`).join(""); }
 function renderQuestionBlock(x,i,numberOffset=0){
   const pid=String(x.id);
   // Compact exam references: combine the same board and year as e.g. "Raj 26".
@@ -2977,7 +2981,7 @@ function renderQuestionBlock(x,i,numberOffset=0){
         </div>
       </div>
     </div>
-    ${(x.type||"mcq")==="mcq"?`<div>A) ${renderBankQuestionText((x.opts||[])[0]||"")}</div><div>B) ${renderBankQuestionText((x.opts||[])[1]||"")}</div><div>C) ${renderBankQuestionText((x.opts||[])[2]||"")}</div><div>D) ${renderBankQuestionText((x.opts||[])[3]||"")}</div><div class="bank-answer-box"><b>Ans:</b> ${esc(String(x.ans||""))}</div>`:(x.type==="cq"?`<div class="cq-stimulus-panel"><div class="cq-stimulus-heading">উদ্দীপক</div><div class="cq-stimulus-body">${renderBankQuestionText(x.stimulus||"")}</div>${x.stimulusImage?`<img class="editPhotoPreview" src="${escAttr(x.stimulusImage)}" alt="উদ্দীপকের ছবি / ডায়াগ্রাম">`:""}</div>${renderCQPartBoxes(x.cqParts,renderBankQuestionText,true,x.subject)}`:`<div class="questionKindLabel" style="margin:8px 0;color:#245a9b;font-weight:700">${x.type==="sq"?(isMathCQSubject(x.subject)?"সংক্ষিপ্ত প্রশ্ন (২ নম্বর)":"সংক্ষিপ্ত প্রশ্ন"):"অনুধাবনমূলক প্রশ্ন"}</div>${x.ansText?`<div class="bank-answer-box"><b>উত্তর:</b> ${renderAnswerHTMLV14(x.ansText)}</div>`:""}`)}
+    ${(x.type||"mcq")==="mcq"?`${qbOptions(x)}${/^[A-D]$/i.test(String(x.ans||"").trim())?"":`<div class="bank-answer-box"><b>Ans:</b> ${esc(String(x.ans||""))}</div>`}`:(x.type==="cq"?`<div class="cq-stimulus-panel"><div class="cq-stimulus-heading">উদ্দীপক</div><div class="cq-stimulus-body">${renderBankQuestionText(x.stimulus||"")}</div>${x.stimulusImage?`<img class="editPhotoPreview" src="${escAttr(x.stimulusImage)}" alt="উদ্দীপকের ছবি / ডায়াগ্রাম">`:""}</div>${renderCQPartBoxes(x.cqParts,renderBankQuestionText,true,x.subject)}`:`<div class="questionKindLabel" style="margin:8px 0;color:#245a9b;font-weight:700">${x.type==="sq"?(isMathCQSubject(x.subject)?"সংক্ষিপ্ত প্রশ্ন (২ নম্বর)":"সংক্ষিপ্ত প্রশ্ন"):"অনুধাবনমূলক প্রশ্ন"}</div>${x.ansText?`<div class="bank-answer-box"><b>উত্তর:</b> ${renderAnswerHTMLV14(x.ansText)}</div>`:""}`)}
     <div class="mcqTools">
       <button class="light" type="button" onclick="${(x.type||"mcq")==="mcq"?`openEdit(${x.id})`:`editNonMCQ(${x.id})`}">✏️ সংশোধন</button>
       <button class="danger" type="button" onclick="deleteOneFromBank(${x.id})">🗑️ Delete</button>
@@ -12444,10 +12448,74 @@ function qbPaperTop(){
   const inst=(document.getElementById('printInstitute')?.value||'').trim();
   return inst?`<div style="text-align:center;font-size:20px;font-weight:700;margin:0 0 3px">${esc(inst)}</div>`:"";
 }
+/* V103: বানানো প্রশ্নপত্র এই phone-এ save থাকে — প্রশ্নের id আর form-এর লেখা */
+const QB_FIELDS=['printInstitute','printClass','printTitle','printSubject','printChapter','printMarks','printTime'];
+function qbPapers(){ try{ return JSON.parse(localStorage.getItem('qb_papers')||'[]'); }catch(e){ return []; } }
+function qbStorePapers(list){ try{ localStorage.setItem('qb_papers',JSON.stringify(list)); }catch(e){ console.warn('paper save',e); } qbShowPapers(); }
+function qbSavePaper(){
+  const f={}; QB_FIELDS.forEach(k=>f[k]=document.getElementById(k)?.value||'');
+  const paper={at:Date.now(),ids:[...selectedIds],f};
+  const snap={fields:qbReadForm(),data:JSON.parse(JSON.stringify(getSelectionViewData()))};
+  qbIdb('readwrite',st=>st.put(snap,paper.at)).catch(e=>console.warn('paper snapshot',e));
+  const same=x=>JSON.stringify([x.ids,x.f])===JSON.stringify([paper.ids,paper.f]);
+  qbStorePapers([paper,...qbPapers().filter(x=>!same(x))].slice(0,50));
+}
+/* V104: বানানোর সময়ের হুবহু কপি (প্রশ্ন + শিক্ষক-তথ্য + print অপশন) */
+function qbIdb(mode,run){ return new Promise((ok,no)=>{ const o=indexedDB.open('qb_papers_db',1);
+  o.onupgradeneeded=()=>o.result.createObjectStore('p'); o.onerror=()=>no(o.error);
+  o.onsuccess=()=>{ const db=o.result, tx=db.transaction('p',mode), r=run(tx.objectStore('p')); tx.oncomplete=()=>{ db.close(); ok(r.result); }; tx.onerror=()=>no(tx.error); }; }); }
+function qbReadForm(){ const f={}; document.querySelectorAll('#printDialog input[id],#printDialog select[id],#printDialog textarea[id]').forEach(e=>{ if(e.type!=='file') f[e.id]=(e.type==='checkbox'||e.type==='radio')?e.checked:e.value; }); return f; }
+function qbWriteForm(f){ for(const [id,v] of Object.entries(f)){ const e=document.getElementById(id); if(e){ if(typeof v==='boolean') e.checked=v; else e.value=v; } } }
+/* V105: print form ছাড়াই সরাসরি প্রশ্ন দেখায়; app-এর কিছু বদলায় না */
+async function qbViewPaper(i){
+  const x=qbPapers()[i]; if(!x) return;
+  const snap=await qbIdb('readonly',st=>st.get(x.at)).catch(()=>null);
+  if(!snap) return alert('এই প্রশ্নপত্রের হুবহু কপি নেই (আগের version-এ save করা)। "খুলুন / Print" ব্যবহার করুন।');
+  const f=snap.fields, T=t=>renderBankQuestionText(String(t||'')), img=u=>u&&/^(data:image|https?:)/.test(u)?`<img src="${escAttr(u)}" alt="" style="max-width:100%;max-height:220px;display:block;margin:6px 0">`:'';
+  /* V106: ছাপার মতো একই ক্রম, একই উদ্দীপক-নম্বর, শেষে উত্তরমালা */
+  const rows=addDisplayNumbers(snap.data), answers=[]; let n=0;
+  const one=q=>{ n++; if((q.type||'mcq')==='mcq') answers.push(n+'. '+esc(q.ans||'—'));
+    /* V107: সঠিক option সবুজ */
+    const right='ABCD'.indexOf(String(q.ans||'').trim().toUpperCase().charAt(0));
+    const opts=(q.opts||[]).map((o,k)=>`<div${k===right?' class="ok"':''}>${'ABCD'[k]||k+1}) ${T(o)}</div>`).join('');
+    const parts=typeof q.cqParts==='string'?`<div style="white-space:pre-wrap">${T(q.cqParts)}</div>`:'';
+    return `<div style="margin:14px 0"><b>${n}. ${T(q.q)}</b>${img(q.image)}${parts}${opts}</div>`; };
+  let body=groupMCQsByStimulus(rows).map(g=>{
+    const head=g.stimulus?`<div style="background:#fff7e6;border-left:4px solid #f59e0b;padding:8px;margin:12px 0 0"><b>উদ্দীপক</b><div>${T(getStimulusDisplayText(g.stimulus,rows,g.items))}</div>${img(g.stimulusImage||g.items[0]?.stimulusImage)}</div>`:'';
+    return head+g.items.map(one).join(''); }).join('');
+  if(answers.length) body+=`<div class="key"><b>উত্তরমালা (MCQ)</b><div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:6px">${answers.map(x=>`<span>${x}</span>`).join('')}</div></div>`;
+  const who=[f.printProfileName,f.printProfileDept,f.printProfileUniversity].filter(Boolean).join(', ');
+  document.getElementById('qbViewer')?.remove();
+  const v=document.createElement('div'); v.id='qbViewer';
+  v.style.cssText='position:fixed;inset:0;z-index:100000;background:#fff;color:#111;overflow:auto;padding:0 16px 40px';
+  v.innerHTML=`<div style="position:sticky;top:0;background:#fff;padding:10px 0;display:flex;gap:8px;border-bottom:1px solid #ddd"><button type="button" data-a="back">← ফিরে যান</button><button type="button" data-a="ans">উত্তর লুকান</button><button type="button" data-a="print">🖨️ Print / PDF</button></div>
+    <style>#qbViewer .ok{background:#dcfce7;color:#166534;font-weight:700;border-radius:6px;padding:2px 8px;margin:0 -8px}#qbViewer .ok::after{content:" ✓"}#qbViewer .key{background:#f0fdf4;border:1px solid #86efac;border-radius:10px;padding:10px;margin-top:20px;color:#166534}#qbViewer.noans .ok{background:none;color:inherit;font-weight:400}#qbViewer.noans .ok::after{content:""}#qbViewer.noans .key{display:none}</style>
+    <div style="text-align:center;margin-top:10px">${f.printInstitute?`<h3 style="margin:2px">${esc(f.printInstitute)}</h3>`:''}<b>${esc(f.printTitle||'')}</b><div>শ্রেণি: ${esc(f.printClass||'')}</div><div>${esc(f.printSubject||'')}${f.printChapter?' | '+esc(f.printChapter):''}</div><div class="small">সময়: ${esc(f.printTime||'')} · পূর্ণমান: ${esc(f.printMarks||'')}</div>${who?`<div class="small">${esc(who)}</div>`:''}</div>${body}`;
+  v.addEventListener('click',e=>{ const a=e.target.closest('[data-a]')?.dataset.a; if(!a) return; if(a==='ans'){ e.target.closest('[data-a]').textContent=v.classList.toggle('noans')?'উত্তর দেখান':'উত্তর লুকান'; return; } v.remove(); if(a==='print') qbOpenPaper(i); });
+  document.body.appendChild(v);
+}
+function qbShowPapers(){
+  const box=document.getElementById('qbPapers'); if(!box) return; const list=qbPapers();
+  box.innerHTML=list.length?list.map((x,i)=>`<div style="border:1px solid #cbd5e1;border-radius:10px;padding:10px;margin-top:8px"><b>${esc(x.f.printTitle)}</b> — ${esc(x.f.printSubject)}<div class="small">${esc(x.f.printChapter)} · ${x.ids.length} টি প্রশ্ন · ${new Date(x.at).toLocaleDateString('bn-BD')}</div><div style="display:flex;gap:8px;margin-top:6px"><button type="button" onclick="qbViewPaper(${i})">👁️ দেখুন</button><button type="button" onclick="qbOpenPaper(${i})">খুলুন / Print</button><button type="button" class="light" onclick="qbDeletePaper(${i})">🗑️ মুছুন</button></div></div>`).join(''):'<p class="small">এখনো কোনো প্রশ্নপত্র save হয়নি। Print / Save PDF চাপলে এখানে জমা হবে।</p>';
+}
+function qbDeletePaper(i){ const list=qbPapers(); if(!list[i]||!confirm('এই প্রশ্নপত্রটা তালিকা থেকে মুছবেন? (প্রশ্ন মুছবে না)')) return; const [gone]=list.splice(i,1); qbIdb('readwrite',st=>st.delete(gone.at)).catch(()=>{}); qbStorePapers(list); }
+function qbOpenPaper(i){
+  const x=qbPapers()[i]; if(!x) return;
+  if(selectedIds.size&&!confirm('এখন যে প্রশ্নগুলো tick করা আছে, সেগুলোর বদলে saved প্রশ্নপত্রের প্রশ্ন বাছা হবে।')) return;
+  selectedIds.clear(); x.ids.forEach(id=>selectedIds.add(id));
+  localStorage.setItem('ssc_selected_v5',JSON.stringify([...selectedIds]));
+  try{ updateSelectionUI(); }catch(e){} try{ renderChapter(); }catch(e){}
+  const found=getSelectionViewData().length;
+  if(!found) return alert('এই প্রশ্নপত্রের প্রশ্নগুলো আর পাওয়া যাচ্ছে না।');
+  if(found<x.ids.length) alert((x.ids.length-found)+' টি প্রশ্ন আর নেই, বাকিগুলো নেওয়া হলো।');
+  preparePrint(); QB_FIELDS.forEach(k=>{ const el=document.getElementById(k); if(el) el.value=x.f[k]||''; });
+}
+window.addEventListener('load',qbShowPapers);
 async function doPrint(){
   const data=addDisplayNumbers(getSelectionViewData());
   if(!data.length){alert("আগে MCQ select করুন।");closePrint();return;}
   if(!printFormComplete()) return;
+  if(!window.qbViewing) qbSavePaper();
   const title=document.getElementById("printTitle").value.trim()||"Model Test";
   const subject=document.getElementById("printSubject").value.trim();
   const chapter=document.getElementById("printChapter").value.trim();
@@ -14970,7 +15038,7 @@ setInterval(()=>{ const pop=[...document.querySelectorAll('.modal')].some(m=>m.g
  box.style.display=!pop&&cards().length?'flex':'none'; { const bar=document.getElementById('stickyBar'), up=bar&&bar.getClientRects().length; const bt=up?(window.innerHeight-bar.getBoundingClientRect().top+8)+'px':''; box.style.bottom=bt||'calc(86px + env(safe-area-inset-bottom,0px))'; pad.style.bottom=box.style.bottom; } if(box.style.display==='none') pad.style.display='none'; },700);
 })();
 </script>
-<div id="sscVer" style="position:fixed;left:50%;transform:translateX(-50%);bottom:2px;z-index:9997;font:10px sans-serif;color:#64748b;opacity:.7;pointer-events:none">v102</div><style>@media print{#sscVer{display:none!important}}</style>
+<div id="sscVer" style="position:fixed;left:50%;transform:translateX(-50%);bottom:2px;z-index:9997;font:10px sans-serif;color:#64748b;opacity:.7;pointer-events:none">v108</div><style>@media print{#sscVer{display:none!important}}</style>
 <script>
 /* V52 — (১) Bank-এর ভেতরের duplicate খোঁজা (অপশনের অবস্থান আলাদা হলেও ধরে)  (২) CQ-র অংশে SQ/অনুধাবনমূলক প্রশ্ন টিক দিয়ে বসানো */
 (function(){
